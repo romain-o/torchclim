@@ -16,17 +16,19 @@ set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${TORCH_CXX_FLAGS}")
 
 include_directories(
 	    "${TORCH_INCLUDE_DIRS}" # libtorch headers
+      "${CMAKE_CURRENT_SOURCE_DIR}/../../env/onnxruntime/include"
 	    )
 
 
 
 add_library(torch-plugin SHARED torch-plugin.f90)
 #add_library(torch-plugin STATIC torch-plugin.f90)
-set_property(TARGET torch-plugin PROPERTY CXX_STANDARD 14)
+set_property(TARGET torch-plugin PROPERTY CXX_STANDARD 17)
 
 target_link_libraries(torch-plugin
     PRIVATE
     "${TORCH_LIBRARIES}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../env/onnxruntime/lib/libonnxruntime.so"
   )
 
 target_sources(torch-plugin

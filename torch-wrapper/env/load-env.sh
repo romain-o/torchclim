@@ -5,8 +5,11 @@ module load intel-compiler/2021.5.0
 export SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 export PATH_TO_LIBTORCH=$SCRIPT_DIR/libtorch
 
+# Add the ONNX Runtime library to the system path so CESM can find it
+export LD_LIBRARY_PATH="$(pwd)/env/onnxruntime/lib:$LD_LIBRARY_PATH"
 
-mkdir $SCRIPT_DIR/../../build
+
+mkdir -p $SCRIPT_DIR/../../build
 #cd ../../build
 #cmake -DCMAKE_PREFIX_PATH=$PATH_TO_LIBTORCH 
 
