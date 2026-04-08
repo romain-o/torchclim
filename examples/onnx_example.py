@@ -21,6 +21,5 @@ torch.onnx.export(model,
                   "dummy_model.onnx", 
                   export_params=True,
                   input_names=['input'], 
-                  output_names=['output'],
-                  report=True
+                  output_names=['output']
                   )

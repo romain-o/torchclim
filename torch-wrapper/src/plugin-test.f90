@@ -38,6 +38,7 @@ program test_plugin
     if( .false. ) then
 
         call predict_model( &
+               1, &
                state_qv,&
                state_t, &
                state_u, &
@@ -83,6 +84,7 @@ program test_plugin
               .true.)
     else
         call predict_model_v2( &
+               1, &
                state_qv,&
                state_t, &
                state_u, &
@@ -125,6 +127,53 @@ program test_plugin
                precsl, &
               .false.)
 
+        print *, 'Model 1 finished successfully!'
+
+        call predict_model_v2( &
+               2, &
+               state_qv,&
+               state_t, &
+               state_u, &
+               state_v, &
+               state_omega, &
+               state_z3, &
+               state_ps, &
+               297._r8, & !TODO: should be TS!
+                       !
+               solin, & ! solin from direct calculation
+               cam_in_shf, & ! sensible heat flux from cam_in
+               cam_in_lhf, & ! latend heat flux from cam_in
+
+               landfrac, & 
+               ocnfrac, &
+               icefrac, &
+
+               !inout
+               fsns,   & ! from tphysbc
+               flns,   & ! from tphysbc
+               fsnt,   & ! from tphysbc
+               flnt,   & ! from tphysbc
+               fsds,   & ! from tphysbc
+
+               !out
+               flds,   & !
+               srfrad, & ! from tphysbc
+               soll,   & !
+               sols,   & !
+               solld,  & !
+               solsd,  & !
+                      !
+               pteq,   & ! total physics moist tendencies
+               pttend, & ! total physics heating tendencies
+
+               prect, & ! prect - not used aside from output
+               precc, &
+               precl, &
+               precsc, &
+               precsl, &
+              .false.)
+
+        print *, 'Model 2 finished successfully!'
     end if
 
     print *,'test...'

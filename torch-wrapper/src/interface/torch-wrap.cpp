@@ -1,18 +1,19 @@
 #include <torch/script.h> // One-stop header.
 #include <onnxruntime_cxx_api.h>
+#include <unordered_map>
 
 #include <iostream>
 #include <memory>
 #include <cassert>
 #include <string>
 
-static thread_local torch::jit::script::Module the_model;
-static thread_local bool is_model_loaded = false;
+static thread_local std::unordered_map<int, torch::jit::script::Module> pytorch_models;
+static thread_local std::unordered_map<int, std::unique_ptr<Ort::Session>> onnx_sessions;
+static thread_local std::unordered_map<int, bool> is_onnx_map; 
+static thread_local std::unordered_map<int, bool> is_model_loaded;
 
-// ONNX Globals
+// Single global ONNX Runtime environment, shared across all sessions.
 static thread_local Ort::Env ort_env{ORT_LOGGING_LEVEL_WARNING, "TorchClim"};
-static thread_local std::unique_ptr<Ort::Session> ort_session;
-static thread_local bool is_onnx = false;
 
 enum InitState {
 	MODEL_LOADING_FAILED = -1,
@@ -23,42 +24,41 @@ enum InitState {
 
 
 extern "C"
-int torch_wrap_create(const char* script_path) {
-	if( is_model_loaded ) {
-		return MODEL_ALREADY_LOADED;
-	}
+int torch_wrap_create(int model_id, const char* script_path) {
+    // Check if THIS specific model ID is already loaded
+    if( is_model_loaded[model_id] ) {
+        return MODEL_ALREADY_LOADED;
+    }
 
-	assert( script_path != NULL );
-	std::string path_str(script_path);
+    assert( script_path != NULL );
+    std::string path_str(script_path);
 
-	try {
-		if (path_str.find(".onnx") != std::string::npos) {
-			is_onnx = true;
+    try {
+        if (path_str.find(".onnx") != std::string::npos) {
+            is_onnx_map[model_id] = true;
             Ort::SessionOptions session_options;
             session_options.SetIntraOpNumThreads(1);
             session_options.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_EXTENDED);
             
-            // Initialize ONNX Session
-            ort_session = std::make_unique<Ort::Session>(ort_env, path_str.c_str(), session_options);
-		} else {
-			is_onnx = false;
-			// Deserialize the ScriptModule from a file using torch::jit::load().
-			the_model = torch::jit::load( script_path );
-			the_model.to(torch::kCPU);
-		}
-		is_model_loaded = true;
-	}
-	catch (const c10::Error& e) {
-		std::cerr << "error loading the model \n" << e.msg();
-		return MODEL_LOADING_FAILED;
-	}
+            onnx_sessions[model_id] = std::make_unique<Ort::Session>(ort_env, path_str.c_str(), session_options);
+        } else {
+            is_onnx_map[model_id] = false;
+            pytorch_models[model_id] = torch::jit::load( script_path );
+            pytorch_models[model_id].to(torch::kCPU);
+        }
+        
+        is_model_loaded[model_id] = true;
+    }
+    catch (const std::exception& e) {
+        std::cerr << "error loading model ID " << model_id << "\n" << e.what();
+        return MODEL_LOADING_FAILED;
+    }
 
-
-	return MODEL_LOADED_SUCCESSFULLY;
+    return MODEL_LOADED_SUCCESSFULLY;
 }
 
 extern "C"
-void torch_wrap_predict(float i_buffer[], int i_size, float o_buffer[], int* o_size, int* retval, int loopback) {
+void torch_wrap_predict(int model_id, float i_buffer[], int i_size, float o_buffer[], int* o_size, int* retval, int loopback) {
 	static thread_local torch::jit::script::Module module;
 	static thread_local bool is_loaded = false;
 	bool do_log = false;
@@ -68,7 +68,18 @@ void torch_wrap_predict(float i_buffer[], int i_size, float o_buffer[], int* o_s
 	//-const char * script_path = "/g/data/w42/daf561/repo/spcam-ml/libtorch-plugin/torch-wrapper/data/seed_609_grad_reg/export_model_01-04-23.pt";
 	//-const char * script_path = "/g/data/w42/daf561/repo/spcam-ml/libtorch-plugin/torch-wrapper/data/seed_345_grad_reg_eq_constraints/export_model_01-20-23.pt";
 	//const char * script_path = "/g/data/w42/daf561/repo/spcam-ml/libtorch-plugin/torch-wrapper/data/seed_345_grad_reg_eq_constraints_v2/export_model_03-21-23.pt";
-	const char * script_path = "/scratch/up6/rl5378/torchclim/dummy_model.onnx";
+
+	std::string script_path_str;
+    if (model_id == 1) {
+        script_path_str = "/scratch/up6/rl5378/torchclim/dummy_model.onnx";
+    } else if (model_id == 2) {
+        script_path_str = "/scratch/up6/rl5378/torchclim/dummy.pt";
+    } else {
+        std::cerr << "Error: Unknown model_id " << model_id << "\n";
+        (*retval) = -1;
+        return;
+    }
+    const char * script_path = script_path_str.c_str();
 
 	//
 
@@ -83,8 +94,8 @@ void torch_wrap_predict(float i_buffer[], int i_size, float o_buffer[], int* o_s
 	}
 
 
-	if( !is_loaded ) {
-		status = torch_wrap_create( script_path );
+	if( !is_model_loaded[model_id] ) {
+		status = torch_wrap_create( model_id, script_path );
 		if( status != MODEL_LOADED_SUCCESSFULLY ) {
         		(*retval) = -1;
 			return;
@@ -103,7 +114,7 @@ void torch_wrap_predict(float i_buffer[], int i_size, float o_buffer[], int* o_s
   		//}
 	}
 
-	if (is_onnx) {
+	if (is_onnx_map[model_id]) {
 		Ort::MemoryInfo memory_info = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
 		std::vector<int64_t> input_shape = {1, i_size};
 		Ort::Value input_tensor = Ort::Value::CreateTensor<float>(
@@ -112,8 +123,8 @@ void torch_wrap_predict(float i_buffer[], int i_size, float o_buffer[], int* o_s
 		const char* input_names[] = {"input"};
 		const char* output_names[] = {"output"};
 
-		auto output_tensors = ort_session->Run(
-			Ort::RunOptions{nullptr}, input_names, &input_tensor, 1, output_names, 1);
+		auto output_tensors = onnx_sessions[model_id]->Run(
+            Ort::RunOptions{nullptr}, input_names, &input_tensor, 1, output_names, 1);
 
 		float* floatarr = output_tensors.front().GetTensorMutableData<float>();
 
@@ -135,7 +146,7 @@ void torch_wrap_predict(float i_buffer[], int i_size, float o_buffer[], int* o_s
 		inputs.push_back( i_tens );
 
 		// Execute the model and turn its output into a tensor.
-		at::Tensor output = module.forward(inputs).toTensor();
+		at::Tensor output = pytorch_models[model_id].forward(inputs).toTensor();
 
 		if(!output.is_contiguous()) {
 			//moving to contigeous memory before copy

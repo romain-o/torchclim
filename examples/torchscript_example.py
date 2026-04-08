@@ -21,11 +21,11 @@ class Dummy(torch.nn.Module):
 
 # create dummy net
 
-n_in = 100
-n_out = 50
-n_batch = 5
+n_in = 168
+n_out = 68
+n_batch = 1
 
-dummy_net = Dummy(100,50)
+dummy_net = Dummy(n_in,n_out)
 
 # create traced script module
 dummy_input = torch.randn(n_batch,n_in)

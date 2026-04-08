@@ -20,8 +20,9 @@ module torch_plugin
 
 contains
 
-    function create_model(path)
+    function create_model(model_id, path)
         implicit none
+        integer, intent(in) :: model_id
         character(len=*), intent(in) :: path
         character(len=1, kind=C_CHAR) :: c_path(len_trim(path) + 1)
         type(c_ptr) :: create_model
@@ -36,10 +37,11 @@ contains
         c_path(path_len + 1) = C_NULL_CHAR
 
         ! create libtorch script model allocated on heap
-        create_model = model_create_c(c_path)
+        create_model = model_create_c(model_id, c_path)
     end function
 
     subroutine predict_model( &
+            model_id, &
             !inputs on vertical
             qv, t, u, v, omega, z3, &
             
@@ -82,7 +84,8 @@ contains
         REAL(r8), intent(inout) :: fsnt
         REAL(r8), intent(inout) :: flnt
         REAL(r8), intent(inout) :: fsds
-        logical , intent(in) :: debug_log 
+        logical , intent(in) :: debug_log
+        integer, intent(in) :: model_id 
 
         REAL(r8), intent(out) :: flds
         REAL(r8), intent(out) :: srfrad
@@ -162,6 +165,7 @@ contains
 
 
         call model_predict_c(                         &
+                        model_id = model_id,          &
                         input  = istacked,            &
                         input_size  = size(istacked), &
                         output = ostacked,            &
@@ -225,6 +229,7 @@ contains
     end subroutine
 
     subroutine predict_model_v2( &
+            model_id, &
             !inputs on vertical
             qv, t, u, v, omega, z3, &
             
@@ -272,7 +277,8 @@ contains
         REAL(r8), intent(inout) :: fsnt
         REAL(r8), intent(inout) :: flnt
         REAL(r8), intent(inout) :: fsds
-        logical , intent(in) :: debug_log 
+        logical , intent(in) :: debug_log
+        integer, intent(in) :: model_id 
 
         REAL(r8), intent(out) :: flds
         REAL(r8), intent(out) :: srfrad
@@ -351,6 +357,7 @@ contains
 
 
         call model_predict_c(                         &
+                        model_id = model_id,          &
                         input  = istacked,            &
                         input_size  = size(istacked), &
                         output = ostacked,            &
@@ -405,6 +412,7 @@ contains
     end subroutine
 
     subroutine predict_model_v3( &
+            model_id, &
             !inputs on vertical
             qv, t, u, v, omega, z3, &
             
@@ -452,7 +460,8 @@ contains
         REAL(r8), intent(out) :: fsnt
         REAL(r8), intent(out) :: flnt
         REAL(r8), intent(out) :: fsds
-        logical , intent(in) :: debug_log 
+        logical , intent(in) :: debug_log
+        integer, intent(in) :: model_id
 
         REAL(r8), intent(out) :: flds
         REAL(r8), intent(out) :: srfrad
@@ -520,6 +529,7 @@ contains
 
 
         call model_predict_c(                         &
+                        model_id = model_id,          &
                         input  = istacked,            &
                         input_size  = size(istacked), &
                         output = ostacked,            &
@@ -574,6 +584,7 @@ contains
     end subroutine
 
     subroutine predict_model_v4( &
+            model_id, &
             !inputs on vertical
             qv, t, u, v, omega, &
             
@@ -621,6 +632,7 @@ contains
         REAL(r8), intent(out) :: flnt
         REAL(r8), intent(out) :: fsds
         logical , intent(in) :: debug_log 
+        integer, intent(in) :: model_id
 
         REAL(r8), intent(out) :: flds
         REAL(r8), intent(out) :: srfrad
@@ -686,6 +698,7 @@ contains
 
 
         call model_predict_c(                         &
+                        model_id = model_id,          &
                         input  = istacked,            &
                         input_size  = size(istacked), &
                         output = ostacked,            &
@@ -742,6 +755,7 @@ contains
 
 
     subroutine predict_model_v5( &
+            model_id, &
             !inputs on vertical
             relhum, qv, t, u, v, omega, z3, &
             
@@ -790,7 +804,8 @@ contains
         REAL(r8), intent(out) :: fsnt
         REAL(r8), intent(out) :: flnt
         REAL(r8), intent(out) :: fsds
-        logical , intent(in) :: debug_log 
+        logical , intent(in) :: debug_log
+        integer, intent(in) :: model_id 
 
         REAL(r8), intent(out) :: flds
         REAL(r8), intent(out) :: srfrad
@@ -859,6 +874,7 @@ contains
 
 
         call model_predict_c(                         &
+                        model_id = model_id,          &
                         input  = istacked,            &
                         input_size  = size(istacked), &
                         output = ostacked,            &
@@ -914,6 +930,7 @@ contains
 
 
     subroutine predict_model_v6( &
+            model_id, &
             !inputs on vertical
             qv, t, u, v, omega, z3, &
             cldliq, cldice, &
@@ -966,6 +983,7 @@ contains
         REAL(r8), intent(out) :: flnt
         REAL(r8), intent(out) :: fsds
         logical , intent(in) :: debug_log 
+        integer, intent(in) :: model_id
 
         REAL(r8), intent(out) :: flds
         REAL(r8), intent(out) :: srfrad
@@ -1039,6 +1057,7 @@ contains
 
 
         call model_predict_c(                         &
+                        model_id = model_id,          &
                         input  = istacked,            &
                         input_size  = size(istacked), &
                         output = ostacked,            &
